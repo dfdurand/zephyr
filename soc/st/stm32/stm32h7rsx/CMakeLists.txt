@@ -5,7 +5,9 @@ zephyr_sources(
   soc.c
   )
 
-zephyr_sources(mpu_regions.c)
+if(CONFIG_CPU_HAS_CUSTOM_FIXED_SOC_MPU_REGIONS)
+  zephyr_sources(mpu_regions.c)
+endif()
 
 zephyr_include_directories(.)
 
