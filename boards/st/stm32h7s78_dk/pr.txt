@@ -1,0 +1,29 @@
+### Summary
+Since #<PR number of 00f0eb822bf7> (commit 00f0eb822bf7, "drivers: clock_control:
+stm32h7: fix incorrect VCO configuration logic"), stm32h7s78_dk no longer
+boots: nothing is printed on the console and twister device tests time out.
+
+### Root cause
+The board's PLL3 is configured with M=12, N=25 on a 24 MHz HSE, i.e.
+ref_ck = 2 MHz and vco_ck = 50 MHz. This is below the 150 MHz minimum
+(VCOL mode, RM0477). The previous driver only derived the VCO range from
+the reference clock and never checked the output frequency, so this
+out-of-spec setting went unnoticed. The new get_vco_parameters() correctly
+rejects it with -ERANGE, making clock init fail.
+
+### Fix
+PLL3: N=25 → 100, R=2 → 8.
+- vco_ck = 200 MHz (valid VCOL setting)
+- pll3_r_ck unchanged at 25 MHz
+
+### Testing
+On STM32H7S78-DK, samples/hello_world:
+
+| Build | Console |
+|---|---|
+| bfef52e3fc61 (before 00f0eb822bf7) | Hello World ✅ |
+| main 0d3ec1aeccd3 | no output ❌ |
+| main + 00f0eb822bf7 reverted | Hello World ✅ |
+| main + this fix | Hello World ✅ |
+
+`west twister --device-testing -p stm32h7s78_dk -T samples/hello_world` passes.
